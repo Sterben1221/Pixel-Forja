@@ -32,6 +32,12 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .orow input{flex:1;min-width:0;background:#1d1426;border:2px solid var(--btn);color:var(--tx);font:inherit;padding:6px;border-radius:3px}
 .orow.sel input{border-color:#ffec27}
 .orow button{min-width:64px}
+body.big button{min-height:50px;font-size:15px;padding:10px 13px}
+body.big .pal div{height:40px}
+@media (orientation:landscape) and (min-width:640px){body{max-width:none}#main{display:flex;gap:10px;align-items:flex-start}#left{flex:none;position:sticky;top:0}#right{flex:1;min-width:0;max-height:calc(100vh - 96px);overflow:auto;padding-right:4px}}
+#tut .step{color:var(--mut);font-size:11px;margin-bottom:6px}
+#tut p{font-size:14px;line-height:1.45}
+#tut .nav{display:flex;gap:6px}#tut .nav button{flex:1;text-align:center}
 #status{color:var(--mut);font-size:11px;min-height:28px;padding:2px}
 .modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:9}
 .modal[hidden]{display:none}
@@ -56,7 +62,9 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <button id="bSpin" title="Girar modelo">⟳</button>
 </div>
 
+<div id="main"><div id="left">
 <div class="wrap" id="vwrap"><canvas id="view"></canvas><div id="labels"></div></div>
+</div><div id="right">
 
 <div id="meshPanel">
   <div class="row" id="viewRow">
@@ -94,6 +102,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 
 <div class="pal" id="pal"></div>
 <div id="status"></div>
+</div></div>
 
 <div class="modal" id="menu" hidden><div class="box">
   <h3>Archivo</h3>
@@ -109,6 +118,8 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <button data-f="glb">Exportar GLB (Blender, Godot, Unity)</button>
   <button data-f="objimp">Importar modelo OBJ</button>
   <button data-f="bg">Color de fondo 3D: usar color actual</button>
+  <button data-f="tut">Tutorial paso a paso</button>
+  <button data-f="big">Botones grandes: no</button>
   <button data-f="help">Ayuda</button>
   <button data-f="close" style="background:#56406f">Cerrar</button>
 </div></div>
@@ -117,8 +128,13 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <p><b>Pestaña MALLA</b><br>• Toca una forma para seleccionarla y arrástrala en las vistas Arriba / Frente / Lado para moverla.<br>• En la vista 3D: arrastra para girar la cámara, toca para seleccionar.<br>• Dos dedos: zoom y desplazar. Arrastrar en un espacio vacío también desplaza.<br>• Modo <b>Vértice</b> o <b>Cara</b>: edita partes de la forma seleccionada. <b>Multi</b> permite elegir varias.<br>• <b>Extruir</b> una cara saca una nueva sección de la forma.</p>
   <p><b>Pestaña TEXTURA</b><br>• Primero pulsa <b>Texturizar</b> en la forma (pestaña MALLA, modo Objeto) o activa <b>Usar textura</b> en una cara.<br>• Pinta con Lápiz / Relleno, o activa <b>Pintar en 3D</b> para pintar directo sobre el modelo.<br>• Herramienta <b>UV</b>: toca una cara en 3D y mueve su recuadro o sus esquinas sobre la textura.</p>
   <p><b>Objetos</b>: lista de piezas con nombre. "Oculto" la esconde; "Fijo" la bloquea para que no se seleccione sin querer.<br><b>Cortar cara</b> divide una cara en dos; <b>Corte anillo</b> corta alrededor de toda la forma. "Dirección" cambia hacia dónde corta.</p>
-  <p><b>Textura</b>: Línea y Rect se dibujan arrastrando. Seleccionar marca una zona para Copiar/Cortar y luego Pegar donde toques. Espejo copia el trazo del otro lado. Transparente vuelve invisible el color elegido. Hoja cambia entre 128 y 256.<br><b>Exportar</b> (menú ☰): GIF girando, .h con triángulos, UV, paleta y textura para tu juego de PS2, GLB para Blender/Godot/Unity. <b>Importar OBJ</b> trae modelos de otros programas.<br>Versión 1.3. El proyecto se guarda solo en este navegador. Usa ☰ para guardar un archivo.</p>
+  <p><b>Textura</b>: Línea y Rect se dibujan arrastrando. Seleccionar marca una zona para Copiar/Cortar y luego Pegar donde toques. Espejo copia el trazo del otro lado. Transparente vuelve invisible el color elegido. Hoja cambia entre 128 y 256.<br><b>Exportar</b> (menú ☰): GIF girando, .h con triángulos, UV, paleta y textura para tu juego de PS2, GLB para Blender/Godot/Unity. <b>Importar OBJ</b> trae modelos de otros programas.<br><b>Flechas 3D</b>: con algo seleccionado, arrastra la punta roja (X), verde (Y) o azul (Z) en la vista 3D. Gira el celular para usar la app en horizontal.<br>Versión 1.4. El proyecto se guarda solo en este navegador. Usa ☰ para guardar un archivo.</p>
   <button onclick="this.closest('.modal').hidden=true">Entendido</button>
+</div></div>
+<div class="modal" id="tut" hidden><div class="box">
+  <div class="step" id="tutStep"></div><h3 id="tutTitle"></h3><p id="tutText"></p>
+  <div class="nav"><button id="tutPrev">◀ Atrás</button><button id="tutNext">Siguiente ▶</button></div>
+  <button id="tutSkip" style="margin-top:6px;background:#56406f;text-align:center">Saltar tutorial</button>
 </div></div>
 <input type="file" id="fileIn" hidden>
 
@@ -269,8 +285,16 @@ function render3D(r){
   if(tab==='mesh'){
     selMeshes().forEach(mi=>wire(r,P.meshes[mi],p=>proj3(C,p),sel.mode==='mesh'?7:6));
     overlaySel(r,p=>proj3(C,p));
+    const g=gizmo(C);if(g){g.tips.forEach((t,a)=>{if(!t)return;const col=[8,11,12][a];for(const [ox,oy] of [[0,0],[1,0],[0,1]])line(r,g.sc[0]+ox,g.sc[1]+oy,t[0]+ox,t[1]+oy,col);box(r,t[0],t[1],5,col);box(r,t[0],t[1],2,7);});box(r,g.sc[0],g.sc[1],3,7);}
   }else if(sel.mesh>=0&&sel.mode==='face'){const m=P.meshes[sel.mesh];for(const fi of sel.items)faceOutline(r,m,m.f[fi],p=>proj3(C,p),10);}
 }
+const AXES=[[1,0,0],[0,1,0],[0,0,1]];
+function gizmo(C){if(tab!=='mesh'||!C)return null;const vs=selVerts();if(!vs.length)return null;const ps=vs.map(([mi,i])=>P.meshes[mi].v[i]);
+  const c=[0,1,2].map(k=>(Math.min(...ps.map(p=>p[k]))+Math.max(...ps.map(p=>p[k])))/2);const sc=proj3(C,c);if(!sc)return null;const L=cam.dist*0.16;
+  return{c,sc,L,tips:AXES.map(a=>proj3(C,vadd(c,vmul(a,L))))};}
+function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);}
+function gizmoHit(p){const g=gizmo(C3);if(!g)return null;let best=-1,bd=8;g.tips.forEach((t,a)=>{if(!t)return;const d=Math.min(segDist(p,g.sc,t),Math.hypot(p[0]-t[0],p[1]-t[1])-3);if(d<bd){bd=d;best=a;}});
+  if(best<0)return null;const t=g.tips[best];return{axis:best,dir:[t[0]-g.sc[0],t[1]-g.sc[1]],L:g.L};}
 function wire(r,m,pj,c,dot){for(const f of m.f){const ps=f.v.map(i=>pj(m.v[i]));for(let k=0;k<ps.length;k++){const a=ps[k],b=ps[(k+1)%ps.length];if(a&&b)line(r,a[0],a[1],b[0],b[1],c,dot);}}}
 function faceOutline(r,m,f,pj,c){if(!f)return;const ps=f.v.map(i=>pj(m.v[i]));for(let k=0;k<ps.length;k++){const a=ps[k],b=ps[(k+1)%ps.length];if(a&&b)line(r,a[0],a[1],b[0],b[1],c);}}
 function overlaySel(r,pj){if(sel.mesh<0)return;const m=P.meshes[sel.mesh];if(!m)return;
@@ -349,7 +373,8 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const p=
     pinch={v,d0:Math.hypot(a[2]-b[2],a[3]-b[3])||1,mid0:mid,dist0:cam.dist,z0:v.id!=='3d'?ORT[v.id].z:0,pu0:v.id!=='3d'?ORT[v.id].pu:0,pv0:v.id!=='3d'?ORT[v.id].pv:0};return;}
   if(ptrs.size>2)return;
   const v=viewAt(p);lastView=v.id;drag={v,start:p,last:p,moved:false,kind:'none'};
-  if(v.id==='3d'){if(tab==='tex'&&paint3d){drag.kind='paint3d';pushUndo();paint3dAt(p,null);}else drag.kind='orbit';}
+  if(v.id==='3d'){if(tab==='tex'&&paint3d){drag.kind='paint3d';pushUndo();paint3dAt(p,null);}
+    else{const gh=tab==='mesh'?gizmoHit(p):null;if(gh){drag.kind='axis';Object.assign(drag,gh);drag.vs=selVerts();drag.orig=drag.vs.map(([mi,i])=>P.meshes[mi].v[i].slice());drag.applied=0;}else drag.kind='orbit';}}
   else{const h=hitOrtho(v,p);
     if(h){drag.was=applyHit(h);drag.hit=h;if(h.t==='switch'){drag.kind='none';}else{drag.kind='move';drag.vs=selVerts();drag.orig=drag.vs.map(([mi,i])=>P.meshes[mi].v[i].slice());drag.applied=[0,0,0];}updateUI();}
     else drag.kind='pan';}
@@ -364,6 +389,9 @@ cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=i
   if(drag.kind==='orbit'){cam.yaw-=dx*0.035;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+dy*0.035));}
   else if(drag.kind==='pan'){const o=ORT[drag.v.id];const s=oscale(o,drag.v);o.pu-=dx/s;o.pv-=dy/s;}
   else if(drag.kind==='paint3d'){paint3dAt(p,drag.last);}
+  else if(drag.kind==='axis'){const d=drag.dir,l2=d[0]*d[0]+d[1]*d[1]||1;const t=snapv(((p[0]-drag.start[0])*d[0]+(p[1]-drag.start[1])*d[1])/l2*drag.L);
+    if(t!==drag.applied){if(!drag.undoPushed){pushUndo();drag.undoPushed=true;}drag.applied=t;const ax=AXES[drag.axis];
+      drag.vs.forEach(([mi,i],k)=>{const q=drag.orig[k];P.meshes[mi].v[i]=[r3(q[0]+ax[0]*t),r3(q[1]+ax[1]*t),r3(q[2]+ax[2]*t)];});setStatus(`Mover en ${'XYZ'[drag.axis]}: ${t.toFixed(2)}`);}}
   else if(drag.kind==='move'){const o=ORT[drag.v.id];const s=oscale(o,drag.v);const du=(p[0]-drag.start[0])/s,dv=(p[1]-drag.start[1])/s;
     const dl=[0,0,0];dl[o.U[0]]=snapv(du*o.U[1]);dl[o.V[0]]=snapv(dv*o.V[1]);
     if(dl.some((x,i)=>x!==drag.applied[i])){if(!drag.undoPushed){pushUndo();drag.undoPushed=true;}drag.applied=dl;
@@ -707,7 +735,9 @@ document.getElementById('menu').addEventListener('click',e=>{const b=e.target.cl
   else if(f==='glb')exportGLB();
   else if(f==='objimp'){fileMode='obj';fileIn.accept='.obj,text/plain';fileIn.click();}
   else if(f==='bg'){P.bg=curColor;changed();}
-  else if(f==='help')document.getElementById('help').hidden=false;});
+  else if(f==='help')document.getElementById('help').hidden=false;
+  else if(f==='tut')showTut(0);
+  else if(f==='big'){setBig(!document.body.classList.contains('big'));}});
 
 // ---------- Guardado automático ----------
 let saveT=0;function autosave(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('pixelforja_v1',serialize());}catch(e){}},600);}
@@ -760,9 +790,11 @@ function buildList(){if(skipList)return;const L=document.getElementById('objList
 function setTab(t){tab=t;document.getElementById('tabMesh').classList.toggle('on',t==='mesh');document.getElementById('tabTex').classList.toggle('on',t==='tex');
   document.getElementById('meshPanel').hidden=t!=='mesh';document.getElementById('texPanel').hidden=t!=='tex';
   if(t==='tex'&&sel.mode==='vert')sel.mode='face',sel.items.clear();texDirty=true;resize();updateUI();req();}
-function resize(){const W=document.body.clientWidth-12;const H=window.innerHeight;
-  const s=tab==='mesh'?Math.min(W,H*0.56):Math.min(W,H*0.36);const vw=document.getElementById('vwrap');vw.style.width=vw.style.height=Math.floor(s)+'px';
-  const ts=Math.min(W,H*0.46);const tw=document.getElementById('twrap');tw.style.width=tw.style.height=Math.floor(ts)+'px';}
+function resize(){const W=document.body.clientWidth-12;const H=window.innerHeight;const land=matchMedia('(orientation:landscape) and (min-width:640px)').matches;
+  const vw=document.getElementById('vwrap'),tw=document.getElementById('twrap');let s,ts;
+  if(land){const top=document.getElementById('main').getBoundingClientRect().top+window.scrollY;const avail=H-top-10;if(tab==='tex'){s=Math.min(avail*0.75,W*0.36);ts=Math.min(W-s-40,avail);}else{s=Math.min(avail,W*0.5);ts=avail;}}
+  else{s=tab==='mesh'?Math.min(W,H*0.56):Math.min(W,H*0.36);ts=Math.min(W,H*0.46);}
+  vw.style.width=vw.style.height=Math.floor(s)+'px';tw.style.width=tw.style.height=Math.floor(Math.max(160,ts))+'px';}
 window.addEventListener('resize',resize);
 
 document.getElementById('viewRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;viewMode=b.dataset.v;lastView=viewMode==='quad'?'3d':viewMode;updateUI();req();};
@@ -790,10 +822,30 @@ document.getElementById('bUndo').onclick=undo;document.getElementById('bRedo').o
 document.getElementById('bMenu').onclick=()=>document.getElementById('menu').hidden=false;
 document.getElementById('pname').oninput=e=>{P.name=e.target.value;autosave();};
 
+// ---------- Tutorial ----------
+const TUT=[
+ ['Bienvenido a PixelForja','Aquí haces modelos 3D low-poly con texturas pixel art, como los de los juegos de PS1 y PS2. Este tutorial dura un minuto. Lo puedes volver a ver desde ☰ → Tutorial.'],
+ ['Las 4 vistas','Arriba, Frente y Lado son planos: ahí arrastras las piezas para moverlas. En la vista 3D arrastras para girar la cámara. Con dos dedos haces zoom y desplazas. Los botones "3D", "Arriba"… muestran una sola vista grande.'],
+ ['Añadir y seleccionar','Toca "＋ Añadir forma" y elige una. Arriba de las vistas eliges qué editar: Objeto entero, Vértice o Cara. "Multi" deja elegir varios. En la vista 3D aparecen flechas roja (X), verde (Y) y azul (Z): arrastra la punta de una para mover en esa dirección.'],
+ ['Editar la forma','En modo Cara: Extruir saca una parte nueva, Cortar cara y Corte anillo agregan detalle. En modo Objeto: Clonar, Girar, Espejo y Tamaño. "Objetos" muestra la lista de piezas para renombrarlas, ocultarlas o fijarlas. ↶ deshace.'],
+ ['Pintar la textura','En modo Objeto toca "Texturizar" y ve a la pestaña TEXTURA. Pinta con Lápiz, Línea, Rect o Relleno, o activa "Pintar en 3D" para pintar encima del modelo. Con la herramienta UV acomodas qué parte del dibujo usa cada cara.'],
+ ['Guardar y exportar','Todo se guarda solo. En ☰ puedes guardar el proyecto, exportar OBJ, GLB, un GIF girando o un .h para tu juego de PS2. Si los botones te quedan chicos, activa "Botones grandes" en ☰. ¡A modelar!']];
+let tutI=0;
+function showTut(i){tutI=Math.max(0,Math.min(TUT.length-1,i));document.getElementById('tut').hidden=false;document.getElementById('tutStep').textContent=`Paso ${tutI+1} de ${TUT.length}`;
+  document.getElementById('tutTitle').textContent=TUT[tutI][0];document.getElementById('tutText').textContent=TUT[tutI][1];
+  document.getElementById('tutPrev').disabled=tutI===0;document.getElementById('tutNext').textContent=tutI===TUT.length-1?'Empezar ✓':'Siguiente ▶';}
+function closeTut(){document.getElementById('tut').hidden=true;try{localStorage.setItem('pixelforja_tut','1');}catch(e){}}
+document.getElementById('tutPrev').onclick=()=>showTut(tutI-1);
+document.getElementById('tutNext').onclick=()=>{if(tutI===TUT.length-1)closeTut();else showTut(tutI+1);};
+document.getElementById('tutSkip').onclick=closeTut;
+function setBig(on){document.body.classList.toggle('big',on);try{localStorage.setItem('pixelforja_big',on?'1':'0');}catch(e){}
+  const b=document.querySelector('[data-f="big"]');if(b)b.textContent='Botones grandes: '+(on?'sí':'no');resize();}
 // ---------- Inicio ----------
 if(!load()){P.meshes.push(makePrim('cube'));sel={mode:'mesh',mesh:0,items:new Set([0])};}
 document.getElementById('pname').value=P.name;
+let big=false;try{big=localStorage.getItem('pixelforja_big')==='1';}catch(e){}setBig(big);
 buildPal();resize();updateUI();req();
+let seen=false;try{seen=localStorage.getItem('pixelforja_tut')==='1';}catch(e){}if(!seen)showTut(0);
 setStatus('Toca ＋ Añadir forma para empezar. Arrastra para mover; dos dedos para zoom.');
 </script>
 </body>
