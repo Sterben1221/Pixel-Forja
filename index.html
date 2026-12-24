@@ -79,8 +79,14 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 
 <div id="texPanel" hidden>
   <div class="row" id="toolRow">
-    <button data-t="pen" class="on">✎ Lápiz</button><button data-t="fill">▧ Relleno</button><button data-t="pick">◉ Gotero</button><button data-t="uv">⬚ UV</button><button data-t="pan">✥ Mover</button>
-    <button id="bBrush">Pincel 1</button><button id="bPaint3d">Pintar en 3D</button>
+    <button data-t="pen" class="on">✎ Lápiz</button><button data-t="line">╱ Línea</button><button data-t="rect">▭ Rect</button><button data-t="rectf">■ Rect lleno</button><button data-t="fill">▧ Relleno</button><button data-t="pick">◉ Gotero</button>
+    <button data-t="selr">⬚ Seleccionar</button><button data-t="paste" id="bPasteT" disabled>⎘ Pegar</button><button data-t="uv">◇ UV</button><button data-t="pan">✥ Mover</button>
+  </div>
+  <div class="row" id="optRow">
+    <button id="bBrush">Pincel 1</button><button id="bMirror">Espejo ↔</button><button id="bPaint3d">Pintar en 3D</button><button id="bTransp">Transparente: no</button><button id="bSheet">Hoja 128</button>
+  </div>
+  <div class="row sub" id="clipRow">
+    <button id="bCopy">Copiar</button><button id="bCut">Cortar</button><button id="bClipH">Voltear copia ↔</button><button id="bClipV">Voltear copia ↕</button><button id="bClipR">Rotar copia</button>
   </div>
   <div class="wrap" id="twrap"><canvas id="tcv" width="512" height="512"></canvas></div>
   <div class="row" id="uvRow"></div>
@@ -107,7 +113,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <p><b>Pestaña MALLA</b><br>• Toca una forma para seleccionarla y arrástrala en las vistas Arriba / Frente / Lado para moverla.<br>• En la vista 3D: arrastra para girar la cámara, toca para seleccionar.<br>• Dos dedos: zoom y desplazar. Arrastrar en un espacio vacío también desplaza.<br>• Modo <b>Vértice</b> o <b>Cara</b>: edita partes de la forma seleccionada. <b>Multi</b> permite elegir varias.<br>• <b>Extruir</b> una cara saca una nueva sección de la forma.</p>
   <p><b>Pestaña TEXTURA</b><br>• Primero pulsa <b>Texturizar</b> en la forma (pestaña MALLA, modo Objeto) o activa <b>Usar textura</b> en una cara.<br>• Pinta con Lápiz / Relleno, o activa <b>Pintar en 3D</b> para pintar directo sobre el modelo.<br>• Herramienta <b>UV</b>: toca una cara en 3D y mueve su recuadro o sus esquinas sobre la textura.</p>
   <p><b>Objetos</b>: lista de piezas con nombre. "Oculto" la esconde; "Fijo" la bloquea para que no se seleccione sin querer.<br><b>Cortar cara</b> divide una cara en dos; <b>Corte anillo</b> corta alrededor de toda la forma. "Dirección" cambia hacia dónde corta.</p>
-  <p>Versión 1.1. El proyecto se guarda solo en este navegador. Usa ☰ para guardar un archivo.</p>
+  <p><b>Textura</b>: Línea y Rect se dibujan arrastrando. Seleccionar marca una zona para Copiar/Cortar y luego Pegar donde toques. Espejo copia el trazo del otro lado. Transparente vuelve invisible el color elegido. Hoja cambia entre 128 y 256.<br>Versión 1.2. El proyecto se guarda solo en este navegador. Usa ☰ para guardar un archivo.</p>
   <button onclick="this.closest('.modal').hidden=true">Entendido</button>
 </div></div>
 <input type="file" id="fileIn" hidden>
@@ -118,7 +124,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 const PALHEX=['000000','1d2b53','7e2553','008751','ab5236','5f574f','c2c3c7','fff1e8','ff004d','ffa300','ffec27','00e436','29adff','83769c','ff77a8','ffccaa'];
 const PAL32=PALHEX.map(h=>{const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4),16);return ((255<<24)|(b<<16)|(g<<8)|r)>>>0;});
 const DARK=[0,0,1,1,2,1,5,6,2,4,9,3,1,1,2,5];
-const TW=128,TH=128,RES=192,FOV=0.9,NEAR=0.05,PPU=8;
+let TW=128,TH=128;const RES=192,FOV=0.9,NEAR=0.05,PPU=8;
 const LIGHT=vnorm([-0.45,0.8,0.55]);
 
 // ---------- Estado ----------
@@ -132,7 +138,7 @@ const ORT={top:{U:[0,1],V:[2,1],pu:0,pv:0,z:16,dir:[0,1,0],name:'ARRIBA'},
            side:{U:[2,-1],V:[1,-1],pu:0,pv:0,z:16,dir:[1,0,0],name:'LADO'}};
 let undoS=[],redoS=[];
 
-function newProject(){return {name:'sin_nombre',meshes:[],tex:new Uint8Array(TW*TH).fill(7),bg:12};}
+function newProject(n){n=n||128;return {name:'sin_nombre',meshes:[],tex:new Uint8Array(n*n).fill(7),bg:12,tw:n,tr:-1};}
 
 // ---------- Vectores ----------
 function vsub(a,b){return[a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
@@ -231,16 +237,17 @@ function tri(r,a,b,c,f,shade,id){
   const area=(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y);if(Math.abs(area)<1e-9)return;
   const x0=Math.max(r.x,Math.floor(Math.min(a.x,b.x,c.x))),x1=Math.min(r.x+r.w-1,Math.ceil(Math.max(a.x,b.x,c.x)));
   const y0=Math.max(r.y,Math.floor(Math.min(a.y,b.y,c.y))),y1=Math.min(r.y+r.h-1,Math.ceil(Math.max(a.y,b.y,c.y)));
-  const tex=f.t,base=f.c,tx=P.tex;
+  const tex=f.t,base=f.c,tx=P.tex,TR=P.tr??-1;
   for(let y=y0;y<=y1;y++){const py=y+0.5;
     for(let x=x0;x<=x1;x++){const px=x+0.5;
       const w0=((b.x-px)*(c.y-py)-(c.x-px)*(b.y-py))/area;if(w0<0)continue;
       const w1=((c.x-px)*(a.y-py)-(a.x-px)*(c.y-py))/area;if(w1<0)continue;
       const w2=1-w0-w1;if(w2<0)continue;
-      const iz=w0*a.iz+w1*b.iz+w2*c.iz,idx=y*RES+x;if(iz<=zb[idx])continue;zb[idx]=iz;
+      const iz=w0*a.iz+w1*b.iz+w2*c.iz,idx=y*RES+x;if(iz<=zb[idx])continue;
       let ci=base;
-      if(tex){const u=(w0*a.uz+w1*b.uz+w2*c.uz)/iz,v=(w0*a.vz+w1*b.vz+w2*c.vz)/iz;ub[idx]=u;vb[idx]=v;
-        const tu=((Math.floor(u)%TW)+TW)%TW,tv=((Math.floor(v)%TH)+TH)%TH;ci=tx[tv*TW+tu];}
+      if(tex){const u=(w0*a.uz+w1*b.uz+w2*c.uz)/iz,v=(w0*a.vz+w1*b.vz+w2*c.vz)/iz;
+        const tu=((Math.floor(u)%TW)+TW)%TW,tv=((Math.floor(v)%TH)+TH)%TH;ci=tx[tv*TW+tu];if(ci===TR)continue;ub[idx]=u;vb[idx]=v;}
+      zb[idx]=iz;
       if(shade===2||(shade===1&&((x+y)&1)))ci=DARK[ci];
       fb[idx]=PAL32[ci];pb[idx]=id;}}}
 function render3D(r){
@@ -373,8 +380,8 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const p=ipos(e);const v=viewA
   if(v.id==='3d')cam.dist=Math.min(60,Math.max(1.5,cam.dist/k));else{const o=ORT[v.id];o.z=Math.min(120,Math.max(2,o.z*k));}req();},{passive:false});
 
 // ---------- Deshacer ----------
-function snap(){return{m:JSON.stringify(P.meshes),t:P.tex.slice()}}
-function restore(s){P.meshes=JSON.parse(s.m);P.tex=s.t.slice();texDirty=true;fixSel();}
+function snap(){return{m:JSON.stringify(P.meshes),t:P.tex.slice(),tw:P.tw,tr:P.tr}}
+function restore(s){P.meshes=JSON.parse(s.m);P.tex=s.t.slice();P.tw=s.tw||128;P.tr=s.tr??-1;syncSize();fixSel();}
 function pushUndo(){undoS.push(snap());if(undoS.length>60)undoS.shift();redoS=[];}
 function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());changed();}
 function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());changed();}
@@ -440,20 +447,24 @@ function scaleSel(k){transformSel(p=>vmul(p,k));}
 
 // ---------- UV / textura ----------
 const tcv=document.getElementById('tcv'),tctx=tcv.getContext('2d');
-const off=document.createElement('canvas');off.width=TW;off.height=TH;const offx=off.getContext('2d');const timg=offx.createImageData(TW,TH);const tfb=new Uint32Array(timg.data.buffer);
+const off=document.createElement('canvas');const offx=off.getContext('2d');let timg,tfb;
+function syncSize(){TW=TH=P.tw||128;off.width=TW;off.height=TH;timg=offx.createImageData(TW,TH);tfb=new Uint32Array(timg.data.buffer);texDirty=true;}
 let texDirty=true,tz=1,tox=0,toy=0;
-function TS(){return 4*tz}
-function renderTex(){if(tab!=='tex')return;if(texDirty){for(let i=0;i<TW*TH;i++)tfb[i]=PAL32[P.tex[i]];offx.putImageData(timg,0,0);texDirty=false;}
+syncSize();
+function TS(){return 512/TW*tz}
+function renderTex(){if(tab!=='tex')return;if(texDirty){const tr=P.tr??-1;for(let i=0;i<TW*TH;i++)tfb[i]=P.tex[i]===tr?((((i%TW)>>2)+((i/TW|0)>>2))&1?0xFF606060:0xFFA0A0A0):PAL32[P.tex[i]];offx.putImageData(timg,0,0);texDirty=false;}
   const S=TS();tctx.fillStyle='#120c18';tctx.fillRect(0,0,512,512);tctx.imageSmoothingEnabled=false;tctx.drawImage(off,tox,toy,TW*S,TH*S);
   if(S>=12){tctx.strokeStyle='#0002';tctx.lineWidth=1;tctx.beginPath();for(let i=0;i<=TW;i++){const x=Math.round(tox+i*S)+.5;tctx.moveTo(x,toy);tctx.lineTo(x,toy+TH*S);const y=Math.round(toy+i*S)+.5;tctx.moveTo(tox,y);tctx.lineTo(tox+TW*S,y);}tctx.stroke();}
   tctx.strokeStyle='#0004';tctx.beginPath();for(let i=0;i<=TW;i+=8){const x=Math.round(tox+i*S)+.5;tctx.moveTo(x,toy);tctx.lineTo(x,toy+TH*S);const y=Math.round(toy+i*S)+.5;tctx.moveTo(tox,y);tctx.lineTo(tox+TW*S,y);}tctx.stroke();
+  drawTexOverlay(S);
   const m=P.meshes[sel.mesh];if(!m)return;
   m.f.forEach((f,fi)=>{if(!f.uv.length)return;const s=sel.mode==='face'&&sel.items.has(fi);tctx.setLineDash(f.t?[]:[4,4]);
     tctx.beginPath();f.uv.forEach((q,k)=>{const x=tox+q[0]*S,y=toy+q[1]*S;k?tctx.lineTo(x,y):tctx.moveTo(x,y);});tctx.closePath();tctx.strokeStyle='#000c';tctx.lineWidth=s?5:3;tctx.stroke();tctx.strokeStyle=s?'#ffec27':'#29adff';tctx.lineWidth=s?2:1;tctx.stroke();});
   tctx.setLineDash([]);
   if(sel.mode==='face'&&tool==='uv')sel.items.forEach(fi=>{const f=m.f[fi];if(!f)return;f.uv.forEach(q=>{tctx.fillStyle='#ff004d';tctx.fillRect(tox+q[0]*S-6,toy+q[1]*S-6,12,12);tctx.strokeStyle='#fff';tctx.strokeRect(tox+q[0]*S-6,toy+q[1]*S-6,12,12);});});}
 function tpos(e){const b=tcv.getBoundingClientRect();const x=(e.clientX-b.left)/b.width*512,y=(e.clientY-b.top)/b.height*512;return[x,y,(x-tox)/TS(),(y-toy)/TS(),e.clientX,e.clientY];}
-function setTex(x,y,c){x=Math.floor(x);y=Math.floor(y);for(let j=0;j<brush;j++)for(let i=0;i<brush;i++){const xx=x+i-(brush>>1),yy=y+j-(brush>>1);if(xx>=0&&yy>=0&&xx<TW&&yy<TH)P.tex[yy*TW+xx]=c;}texDirty=true;}
+function mirrorAxis(){const m=P.meshes[sel.mesh];if(m&&sel.mode==='face'&&sel.items.size){const fs=[...sel.items].map(i=>m.f[i]).filter(f=>f&&f.uv.length);if(fs.length){let a=1e9,b=-1e9;fs.forEach(f=>f.uv.forEach(q=>{a=Math.min(a,q[0]);b=Math.max(b,q[0]);}));return a+b;}}return TW;}
+function setTex(x,y,c,noM){if(mirror&&!noM){setTex(mirrorAxis()-1-Math.floor(x),y,c,true);}x=Math.floor(x);y=Math.floor(y);for(let j=0;j<brush;j++)for(let i=0;i<brush;i++){const xx=x+i-(brush>>1),yy=y+j-(brush>>1);if(xx>=0&&yy>=0&&xx<TW&&yy<TH)P.tex[yy*TW+xx]=c;}texDirty=true;}
 function texLine(x0,y0,x1,y1){const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)*2));for(let i=0;i<=n;i++)setTex(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,curColor);}
 function flood(x,y,c){x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>=TW||y>=TH)return;const t=P.tex[y*TW+x];if(t===c)return;const st=[[x,y]];
   while(st.length){const [a,b]=st.pop();if(a<0||b<0||a>=TW||b>=TH||P.tex[b*TW+a]!==t)continue;P.tex[b*TW+a]=c;st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1]);}texDirty=true;}
@@ -464,6 +475,27 @@ function paint3dAt(p,last){const steps=last?Math.max(1,Math.ceil(Math.hypot(p[0]
     if(tool==='pick'){curColor=P.tex[v*TW+u];buildPal();return;}
     if(tool==='fill'){if(!last)flood(u,v,curColor);return;}
     setTex(u,v,curColor);}}
+let mirror=false,selRect=null,clip=null,clipPos=null;
+function texRect(xa,ya,xb,yb,fill){const x0=Math.floor(Math.min(xa,xb)),x1=Math.floor(Math.max(xa,xb)),y0=Math.floor(Math.min(ya,yb)),y1=Math.floor(Math.max(ya,yb));const b=brush;brush=1;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(fill||x===x0||x===x1||y===y0||y===y1)setTex(x,y,curColor);brush=b;}
+function copyClip(cut){if(!selRect)return;const [x0,y0,w,h]=selRect;const d=new Uint8Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)d[j*w+i]=P.tex[(y0+j)*TW+x0+i];clip={w,h,d};
+  if(cut){pushUndo();const bg=P.tr>=0?P.tr:7;for(let j=0;j<h;j++)for(let i=0;i<w;i++)P.tex[(y0+j)*TW+x0+i]=bg;texDirty=true;changed(true);}
+  clipPos=[x0,y0];tool='paste';document.getElementById('bPasteT').disabled=false;updateUI();req();setStatus('Copiado. Toca o arrastra en la textura para pegar.');}
+function stampClip(){const [px,py]=clipPos;const tr=P.tr??-1;for(let j=0;j<clip.h;j++)for(let i=0;i<clip.w;i++){const c=clip.d[j*clip.w+i],x=px+i,y=py+j;if(c===tr||x<0||y<0||x>=TW||y>=TH)continue;P.tex[y*TW+x]=c;}texDirty=true;}
+function clipXform(kind){if(!clip)return;const {w,h,d}=clip;let nw=w,nh=h;const nd=new Uint8Array(w*h);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const c=d[j*w+i];if(kind==='h')nd[j*w+(w-1-i)]=c;else if(kind==='v')nd[(h-1-j)*w+i]=c;else{nd[i*h+(h-1-j)]=c;}}
+  if(kind==='r'){nw=h;nh=w;}clip={w:nw,h:nh,d:nd};req();}
+function drawTexOverlay(S){const T=(x,y)=>[tox+x*S,toy+y*S];
+  if(mirror){const ax=mirrorAxis()/2;const [x]=T(ax,0);tctx.strokeStyle='#ff77a8';tctx.lineWidth=1;tctx.setLineDash([6,4]);tctx.beginPath();tctx.moveTo(x,toy);tctx.lineTo(x,toy+TH*S);tctx.stroke();tctx.setLineDash([]);}
+  if(selRect){const [x,y]=T(selRect[0],selRect[1]);tctx.setLineDash([5,4]);tctx.strokeStyle='#ffec27';tctx.lineWidth=2;tctx.strokeRect(x,y,selRect[2]*S,selRect[3]*S);tctx.setLineDash([]);}
+  if(tool==='paste'&&clip&&clipPos){const tr=P.tr??-1;tctx.globalAlpha=.8;for(let j=0;j<clip.h;j++)for(let i=0;i<clip.w;i++){const c=clip.d[j*clip.w+i];if(c===tr)continue;tctx.fillStyle='#'+PALHEX[c];const [x,y]=T(clipPos[0]+i,clipPos[1]+j);tctx.fillRect(x,y,Math.ceil(S),Math.ceil(S));}
+    tctx.globalAlpha=1;const [x,y]=T(clipPos[0],clipPos[1]);tctx.strokeStyle='#fff';tctx.lineWidth=1;tctx.strokeRect(x,y,clip.w*S,clip.h*S);}
+  if(tdrag&&['line','rect','rectf','selr'].includes(tdrag.kind)){const a=tdrag.start,b=tdrag.last;tctx.strokeStyle=tdrag.kind==='selr'?'#ffec27':'#'+PALHEX[curColor];tctx.lineWidth=2;
+    if(tdrag.kind==='line'){tctx.beginPath();tctx.moveTo(...T(Math.floor(a[2])+.5,Math.floor(a[3])+.5));tctx.lineTo(...T(Math.floor(b[2])+.5,Math.floor(b[3])+.5));tctx.stroke();}
+    else{const x0=Math.floor(Math.min(a[2],b[2])),y0=Math.floor(Math.min(a[3],b[3])),x1=Math.floor(Math.max(a[2],b[2]))+1,y1=Math.floor(Math.max(a[3],b[3]))+1;const [x,y]=T(x0,y0);
+      if(tdrag.kind==='rectf'){tctx.fillStyle='#'+PALHEX[curColor];tctx.globalAlpha=.6;tctx.fillRect(x,y,(x1-x0)*S,(y1-y0)*S);tctx.globalAlpha=1;}tctx.strokeRect(x,y,(x1-x0)*S,(y1-y0)*S);}}}
+function resizeSheet(){const n=TW===128?256:128;act(()=>{const old=P.tex,ow=TW;const t=new Uint8Array(n*n).fill(7);for(let y=0;y<Math.min(n,ow);y++)for(let x=0;x<Math.min(n,ow);x++)t[y*n+x]=old[y*ow+x];P.tex=t;P.tw=n;syncSize();});
+  tz=1;tox=toy=0;selRect=null;setStatus(n===256?'Hoja de 256×256: lo que ya pintaste quedó arriba a la izquierda.':'Hoja de 128×128: se recortó la parte de afuera.');}
 const tptrs=new Map();let tdrag=null,tpinch=null;
 tcv.addEventListener('pointerdown',e=>{tcv.setPointerCapture(e.pointerId);const p=tpos(e);tptrs.set(e.pointerId,p);
   if(tptrs.size===2){if(tdrag&&tdrag.undo&&tdrag.kind==='pen'){} tdrag=null;const [a,b]=[...tptrs.values()];tpinch={d0:Math.hypot(a[4]-b[4],a[5]-b[5])||1,tz0:tz,mid0:[(a[0]+b[0])/2,(a[1]+b[1])/2],tox0:tox,toy0:toy};return;}
@@ -472,6 +504,7 @@ tcv.addEventListener('pointerdown',e=>{tcv.setPointerCapture(e.pointerId);const 
   else if(tool==='fill'){pushUndo();flood(p[2],p[3],curColor);tdrag.kind='none';changed(true);}
   else if(tool==='pick'){const x=Math.floor(p[2]),y=Math.floor(p[3]);if(x>=0&&y>=0&&x<TW&&y<TH){curColor=P.tex[y*TW+x];buildPal();}tdrag.kind='none';}
   else if(tool==='uv')uvDown(p);
+  else if(tool==='paste'&&clip){clipPos=[Math.floor(p[2]-clip.w/2),Math.floor(p[3]-clip.h/2)];}
   req();});
 function uvDown(p){const m=P.meshes[sel.mesh];tdrag.kind='pan';if(!m)return;const S=TS();
   if(sel.mode==='face')for(const fi of sel.items){const f=m.f[fi];if(!f)continue;for(let k=0;k<f.uv.length;k++){const q=f.uv[k];if(Math.hypot(tox+q[0]*S-p[0],toy+q[1]*S-p[1])<16){tdrag.kind='uvpt';tdrag.f=f;tdrag.k=k;tdrag.o=q.slice();return;}}}
@@ -483,13 +516,21 @@ tcv.addEventListener('pointermove',e=>{if(!tptrs.has(e.pointerId))return;const p
     const k=nz/tpinch.tz0;tz=nz;tox=mid[0]-(tpinch.mid0[0]-tpinch.tox0)*k;toy=mid[1]-(tpinch.mid0[1]-tpinch.toy0)*k;req();return;}
   if(!tdrag)return;const S=TS();
   if(tdrag.kind==='pen'){texLine(tdrag.last[2],tdrag.last[3],p[2],p[3]);}
+  else if(tdrag.kind==='paste'&&clip){clipPos=[Math.floor(p[2]-clip.w/2),Math.floor(p[3]-clip.h/2)];}
   else if(tdrag.kind==='pan'){tox+=p[0]-tdrag.last[0];toy+=p[1]-tdrag.last[1];}
   else if(tdrag.kind==='uvpt'||tdrag.kind==='uvmove'){const du=Math.round((p[0]-tdrag.start[0])/S),dv=Math.round((p[1]-tdrag.start[1])/S);
     if(!tdrag.undo&&(du||dv)){pushUndo();tdrag.undo=true;}
     if(tdrag.kind==='uvpt')tdrag.f.uv[tdrag.k]=[tdrag.o[0]+du,tdrag.o[1]+dv];else tdrag.fs.forEach((f,j)=>f.uv=tdrag.o[j].map(q=>[q[0]+du,q[1]+dv]));}
   tdrag.last=p;req();});
 function tend(e){if(!tptrs.has(e.pointerId))return;tptrs.delete(e.pointerId);if(tpinch){if(tptrs.size<2){tpinch=null;tdrag=null;}return;}
-  if(tdrag&&(tdrag.kind==='pen'||tdrag.undo))changed(true);tdrag=null;}
+  if(tdrag){const k=tdrag.kind,a=tdrag.start,b=tdrag.last;
+    if(k==='line'){pushUndo();texLine(a[2],a[3],b[2],b[3]);changed(true);}
+    else if(k==='rect'||k==='rectf'){pushUndo();texRect(a[2],a[3],b[2],b[3],k==='rectf');changed(true);}
+    else if(k==='selr'){const x0=Math.max(0,Math.floor(Math.min(a[2],b[2]))),y0=Math.max(0,Math.floor(Math.min(a[3],b[3]))),x1=Math.min(TW-1,Math.floor(Math.max(a[2],b[2]))),y1=Math.min(TH-1,Math.floor(Math.max(a[3],b[3])));
+      selRect=x1>=x0&&y1>=y0?[x0,y0,x1-x0+1,y1-y0+1]:null;document.getElementById('clipRow').classList.toggle('show',!!selRect||!!clip);setStatus(selRect?`Zona ${selRect[2]}×${selRect[3]}: toca Copiar o Cortar.`:'');}
+    else if(k==='paste'&&clip&&clipPos){pushUndo();stampClip();changed(true);setStatus('Pegado. Toca otra vez para pegar de nuevo.');}
+    else if(k==='pen'||tdrag.undo)changed(true);}
+  tdrag=null;req();}
 tcv.addEventListener('pointerup',tend);tcv.addEventListener('pointercancel',tend);
 tcv.addEventListener('wheel',e=>{e.preventDefault();const p=tpos(e);const nz=Math.min(8,Math.max(0.5,tz*(e.deltaY<0?1.2:1/1.2)));const k=nz/tz;tox=p[0]-(p[0]-tox)*k;toy=p[1]-(p[1]-toy)*k;tz=nz;req();},{passive:false});
 
@@ -503,8 +544,8 @@ function uvProject(){const m=P.meshes[sel.mesh];const fs=uvFaces();if(!fs.length
 function uvAuto(){const m=P.meshes[sel.mesh];if(!m)return;act(()=>packUV([m]));}
 
 // ---------- Archivo ----------
-function serialize(){let t='';for(let i=0;i<P.tex.length;i++)t+=P.tex[i].toString(16);return JSON.stringify({app:'PixelForja',ver:1,name:P.name,bg:P.bg,meshes:P.meshes,tex:t});}
-function deserialize(s){const o=JSON.parse(s);if(!o.meshes||!o.tex)throw new Error('Archivo no válido');const p=newProject();p.name=o.name||'sin_nombre';p.bg=o.bg??12;p.meshes=o.meshes;for(let i=0;i<TW*TH;i++)p.tex[i]=parseInt(o.tex[i]||'7',16);return p;}
+function serialize(){let t='';for(let i=0;i<P.tex.length;i++)t+=P.tex[i].toString(16);return JSON.stringify({app:'PixelForja',ver:2,name:P.name,bg:P.bg,tw:P.tw,tr:P.tr,meshes:P.meshes,tex:t});}
+function deserialize(s){const o=JSON.parse(s);if(!o.meshes||!o.tex)throw new Error('Archivo no válido');const n=o.tw===256?256:128;const p=newProject(n);p.name=o.name||'sin_nombre';p.bg=o.bg??12;p.tr=o.tr??-1;p.meshes=o.meshes;for(let i=0;i<n*n;i++)p.tex[i]=parseInt(o.tex[i]||'7',16);return p;}
 let DL=null;(async()=>{try{if(window.claude&&window.claude.use)DL=await window.claude.use('downloads');}catch(e){}})();
 async function download(name,blob){
   if(window.AndroidBridge){const ext=name.split('.').pop().toLowerCase();const mime=ext==='png'?'image/png':ext==='zip'?'application/zip':ext==='json'?'application/json':'application/octet-stream';
@@ -524,7 +565,7 @@ function makeZip(files){const enc=new TextEncoder();const parts=[],cent=[];let o
   return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type:'application/zip'});}
 function fname(){return (P.name||'modelo').replace(/[^\w\-]+/g,'_');}
 function texBlob(scale,cb){const c=document.createElement('canvas');c.width=TW*scale;c.height=TH*scale;const x=c.getContext('2d');x.imageSmoothingEnabled=false;texDirty=true;
-  for(let i=0;i<TW*TH;i++)tfb[i]=PAL32[P.tex[i]];offx.putImageData(timg,0,0);x.drawImage(off,0,0,c.width,c.height);c.toBlob(cb,'image/png');}
+  const tr=P.tr??-1;for(let i=0;i<TW*TH;i++)tfb[i]=P.tex[i]===tr?0:PAL32[P.tex[i]];offx.putImageData(timg,0,0);x.drawImage(off,0,0,c.width,c.height);texDirty=true;c.toBlob(cb,'image/png');}
 function exportOBJ(){const n=fname();let o=`# PixelForja\nmtllib ${n}.mtl\n`,vt='',fs='',vo=1,to=1;const used=new Set();
   P.meshes.forEach((m,mi)=>{o+=`o malla_${mi}\n`;m.v.forEach(p=>o+=`v ${p[0]} ${p[1]} ${-p[2]}\n`);});
   P.meshes.forEach(m=>{m.f.forEach(f=>{const mat=f.t?'textura':'color_'+f.c;used.add(mat);fs+=`usemtl ${mat}\nf`;
@@ -537,10 +578,10 @@ function screenshot(){const vm=viewMode,t=tab;tab='mesh';viewMode='3d';const ss=
 function importTexImage(file){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=TW;c.height=TH;const x=c.getContext('2d');x.drawImage(im,0,0,TW,TH);const d=x.getImageData(0,0,TW,TH).data;
   const rgb=PALHEX.map(h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)));act(()=>{for(let i=0;i<TW*TH;i++){let b=0,bd=1e9;for(let k=0;k<16;k++){const q=rgb[k];const dd=(q[0]-d[i*4])**2+(q[1]-d[i*4+1])**2+(q[2]-d[i*4+2])**2;if(dd<bd){bd=dd;b=k;}}P.tex[i]=b;}texDirty=true;});URL.revokeObjectURL(im.src);};im.src=URL.createObjectURL(file);}
 const fileIn=document.getElementById('fileIn');let fileMode='';
-fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return;if(fileMode==='open'){f.text().then(s=>{try{pushUndo();P=deserialize(s);sel={mode:'mesh',mesh:-1,items:new Set()};texDirty=true;document.getElementById('pname').value=P.name;changed();setStatus('Proyecto abierto.');}catch(err){setStatus('No se pudo abrir: '+err.message);}});}
+fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return;if(fileMode==='open'){f.text().then(s=>{try{pushUndo();P=deserialize(s);syncSize();sel={mode:'mesh',mesh:-1,items:new Set()};texDirty=true;document.getElementById('pname').value=P.name;changed();setStatus('Proyecto abierto.');}catch(err){setStatus('No se pudo abrir: '+err.message);}});}
   else importTexImage(f);fileIn.value='';};
 document.getElementById('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.id==='menu')e.currentTarget.hidden=true;return;}const f=b.dataset.f;document.getElementById('menu').hidden=true;
-  if(f==='new'){{pushUndo();P=newProject();P.meshes.push(makePrim('cube'));sel={mode:'mesh',mesh:0,items:new Set([0])};texDirty=true;document.getElementById('pname').value=P.name;changed();}}
+  if(f==='new'){{pushUndo();P=newProject();syncSize();P.meshes.push(makePrim('cube'));sel={mode:'mesh',mesh:0,items:new Set([0])};texDirty=true;document.getElementById('pname').value=P.name;changed();}}
   else if(f==='save')download(fname()+'.pixelforja.json',new Blob([serialize()],{type:'application/json'}));
   else if(f==='open'){fileMode='open';fileIn.accept='.json,application/json';fileIn.click();}
   else if(f==='teximp'){fileMode='tex';fileIn.accept='image/*';fileIn.click();}
@@ -552,7 +593,7 @@ document.getElementById('menu').addEventListener('click',e=>{const b=e.target.cl
 
 // ---------- Guardado automático ----------
 let saveT=0;function autosave(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('pixelforja_v1',serialize());}catch(e){}},600);}
-function load(){try{const s=localStorage.getItem('pixelforja_v1');if(s){P=deserialize(s);return true;}}catch(e){}return false;}
+function load(){try{const s=localStorage.getItem('pixelforja_v1');if(s){P=deserialize(s);syncSize();return true;}}catch(e){}return false;}
 
 // ---------- UI ----------
 let pending=false;function req(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();renderTex();if(spin){cam.yaw+=0.02;req();}});}
@@ -565,7 +606,10 @@ function updateUI(){
   document.querySelectorAll('#modeRow button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===sel.mode));
   document.getElementById('bMulti').classList.toggle('on',multi);
   document.querySelectorAll('#toolRow button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tool));
-  document.getElementById('bPaint3d').classList.toggle('on',paint3d);
+  document.getElementById('bPaint3d').classList.toggle('on',paint3d);document.getElementById('bMirror').classList.toggle('on',mirror);
+  const bt=document.getElementById('bTransp');bt.textContent='Transparente: '+(P.tr>=0?'sí':'no');bt.classList.toggle('on',P.tr>=0);if(P.tr>=0)bt.style.boxShadow='inset 0 -6px 0 #'+PALHEX[P.tr];else bt.style.boxShadow='';
+  document.getElementById('bSheet').textContent='Hoja '+TW;document.getElementById('bPasteT').disabled=!clip;
+  document.getElementById('clipRow').classList.toggle('show',!!selRect||!!clip);
   document.getElementById('bSpin').classList.toggle('on',spin);
   document.getElementById('bUndo').disabled=!undoS.length;document.getElementById('bRedo').disabled=!redoS.length;
   const A=document.getElementById('actRow');A.innerHTML='';const ms=selMeshes(),has=sel.mode==='mesh'?ms.length>0:sel.items.size>0;
@@ -613,6 +657,15 @@ document.getElementById('toolRow').onclick=e=>{const b=e.target.closest('button'
   if(b.id==='bBrush'){brush=brush===1?2:brush===2?3:1;b.textContent='Pincel '+brush;return;}
   if(b.id==='bPaint3d'){paint3d=!paint3d;setStatus(paint3d?'Pintar en 3D: dibuja sobre el modelo. Desactívalo para girar la cámara.':'');updateUI();return;}
   tool=b.dataset.t;updateUI();req();};
+document.getElementById('optRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='bBrush'){brush=brush===1?2:brush===2?3:1;b.textContent='Pincel '+brush;}
+  else if(b.id==='bMirror'){mirror=!mirror;setStatus(mirror?'Espejo: lo que pintes se copia del otro lado (de la cara seleccionada, o de toda la hoja).':'');}
+  else if(b.id==='bPaint3d'){paint3d=!paint3d;setStatus(paint3d?'Pintar en 3D: dibuja sobre el modelo. Desactívalo para girar la cámara.':'');}
+  else if(b.id==='bTransp'){act(()=>{P.tr=P.tr===curColor?-1:curColor;texDirty=true;});setStatus(P.tr>=0?'Ese color ahora es transparente en el modelo (se ve como cuadritos en la hoja). Usa "Doble cara" para ver ambos lados.':'Sin color transparente.');}
+  else if(b.id==='bSheet')resizeSheet();
+  updateUI();req();};
+document.getElementById('clipRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='bCopy')copyClip(false);else if(b.id==='bCut')copyClip(true);else if(b.id==='bClipH')clipXform('h');else if(b.id==='bClipV')clipXform('v');else if(b.id==='bClipR')clipXform('r');};
 document.getElementById('tabMesh').onclick=()=>setTab('mesh');document.getElementById('tabTex').onclick=()=>setTab('tex');
 document.getElementById('bSpin').onclick=()=>{spin=!spin;updateUI();req();};
 document.getElementById('bUndo').onclick=undo;document.getElementById('bRedo').onclick=redo;
