@@ -104,6 +104,10 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <button data-f="texpng">Exportar textura PNG</button>
   <button data-f="teximp">Importar imagen como textura</button>
   <button data-f="shot">Captura del modelo (PNG ×4)</button>
+  <button data-f="gif">Exportar GIF girando</button>
+  <button data-f="hfile">Exportar .h para juego PS2</button>
+  <button data-f="glb">Exportar GLB (Blender, Godot, Unity)</button>
+  <button data-f="objimp">Importar modelo OBJ</button>
   <button data-f="bg">Color de fondo 3D: usar color actual</button>
   <button data-f="help">Ayuda</button>
   <button data-f="close" style="background:#56406f">Cerrar</button>
@@ -113,7 +117,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <p><b>Pestaña MALLA</b><br>• Toca una forma para seleccionarla y arrástrala en las vistas Arriba / Frente / Lado para moverla.<br>• En la vista 3D: arrastra para girar la cámara, toca para seleccionar.<br>• Dos dedos: zoom y desplazar. Arrastrar en un espacio vacío también desplaza.<br>• Modo <b>Vértice</b> o <b>Cara</b>: edita partes de la forma seleccionada. <b>Multi</b> permite elegir varias.<br>• <b>Extruir</b> una cara saca una nueva sección de la forma.</p>
   <p><b>Pestaña TEXTURA</b><br>• Primero pulsa <b>Texturizar</b> en la forma (pestaña MALLA, modo Objeto) o activa <b>Usar textura</b> en una cara.<br>• Pinta con Lápiz / Relleno, o activa <b>Pintar en 3D</b> para pintar directo sobre el modelo.<br>• Herramienta <b>UV</b>: toca una cara en 3D y mueve su recuadro o sus esquinas sobre la textura.</p>
   <p><b>Objetos</b>: lista de piezas con nombre. "Oculto" la esconde; "Fijo" la bloquea para que no se seleccione sin querer.<br><b>Cortar cara</b> divide una cara en dos; <b>Corte anillo</b> corta alrededor de toda la forma. "Dirección" cambia hacia dónde corta.</p>
-  <p><b>Textura</b>: Línea y Rect se dibujan arrastrando. Seleccionar marca una zona para Copiar/Cortar y luego Pegar donde toques. Espejo copia el trazo del otro lado. Transparente vuelve invisible el color elegido. Hoja cambia entre 128 y 256.<br>Versión 1.2. El proyecto se guarda solo en este navegador. Usa ☰ para guardar un archivo.</p>
+  <p><b>Textura</b>: Línea y Rect se dibujan arrastrando. Seleccionar marca una zona para Copiar/Cortar y luego Pegar donde toques. Espejo copia el trazo del otro lado. Transparente vuelve invisible el color elegido. Hoja cambia entre 128 y 256.<br><b>Exportar</b> (menú ☰): GIF girando, .h con triángulos, UV, paleta y textura para tu juego de PS2, GLB para Blender/Godot/Unity. <b>Importar OBJ</b> trae modelos de otros programas.<br>Versión 1.3. El proyecto se guarda solo en este navegador. Usa ☰ para guardar un archivo.</p>
   <button onclick="this.closest('.modal').hidden=true">Entendido</button>
 </div></div>
 <input type="file" id="fileIn" hidden>
@@ -563,22 +567,132 @@ function makeZip(files){const enc=new TextEncoder();const parts=[],cent=[];let o
     cent.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+d.length;}
   const cs=cent.reduce((a,b)=>a+b.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
   return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type:'application/zip'});}
-function fname(){return (P.name||'modelo').replace(/[^\w\-]+/g,'_');}
+function fname(){return (P.name||'modelo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\-]+/g,'_');}
 function texBlob(scale,cb){const c=document.createElement('canvas');c.width=TW*scale;c.height=TH*scale;const x=c.getContext('2d');x.imageSmoothingEnabled=false;texDirty=true;
   const tr=P.tr??-1;for(let i=0;i<TW*TH;i++)tfb[i]=P.tex[i]===tr?0:PAL32[P.tex[i]];offx.putImageData(timg,0,0);x.drawImage(off,0,0,c.width,c.height);texDirty=true;c.toBlob(cb,'image/png');}
 function exportOBJ(){const n=fname();let o=`# PixelForja\nmtllib ${n}.mtl\n`,vt='',fs='',vo=1,to=1;const used=new Set();
-  P.meshes.forEach((m,mi)=>{o+=`o malla_${mi}\n`;m.v.forEach(p=>o+=`v ${p[0]} ${p[1]} ${-p[2]}\n`);});
+  P.meshes.forEach((m,mi)=>{o+=`o ${meshName(mi).replace(/\s+/g,'_')}\n`;m.v.forEach(p=>o+=`v ${p[0]} ${p[1]} ${p[2]}\n`);});
   P.meshes.forEach(m=>{m.f.forEach(f=>{const mat=f.t?'textura':'color_'+f.c;used.add(mat);fs+=`usemtl ${mat}\nf`;
-      for(let k=f.v.length-1;k>=0;k--){const q=f.uv[k]||[0,0];vt+=`vt ${q[0]/TW} ${1-q[1]/TH}\n`;fs+=` ${f.v[k]+vo}/${to++}`;}fs+='\n';});vo+=m.v.length;});
+      for(let k=0;k<f.v.length;k++){const q=f.uv[k]||[0,0];vt+=`vt ${q[0]/TW} ${1-q[1]/TH}\n`;fs+=` ${f.v[k]+vo}/${to++}`;}fs+='\n';});vo+=m.v.length;});
   o+=vt+fs;let mtl='';used.forEach(mt=>{if(mt==='textura')mtl+=`newmtl textura\nKd 1 1 1\nmap_Kd ${n}.png\n\n`;else{const h=PALHEX[+mt.split('_')[1]];mtl+=`newmtl ${mt}\nKd ${[0,2,4].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ')}\n\n`;}});
   const enc=new TextEncoder();texBlob(1,async b=>{const png=new Uint8Array(await b.arrayBuffer());download(n+'_obj.zip',makeZip([{name:n+'.obj',data:enc.encode(o)},{name:n+'.mtl',data:enc.encode(mtl)},{name:n+'.png',data:png}]));});}
+const DL_OK=['gif','png','jpg','jpeg','webp','txt','json','zip','csv','html','svg','pdf'];
+function saveAny(name,blob){const ext=name.split('.').pop().toLowerCase();
+  if(window.AndroidBridge||DL_OK.includes(ext)){download(name,blob);return;}
+  blob.arrayBuffer().then(b=>download(name+'.zip',makeZip([{name,data:new Uint8Array(b)}])));}
+function triList(includeHidden){const out=[];P.meshes.forEach((m,mi)=>{if(m.h&&!includeHidden)return;m.f.forEach(f=>{if(f.v.length<3)return;const vs=f.v.map(i=>m.v[i]);const n=vnorm(newell(vs));
+  for(let k=1;k<f.v.length-1;k++){const ids=[0,k,k+1];out.push({mi,f,n,p:ids.map(j=>vs[j]),uv:ids.map(j=>f.uv[j]||[0,0])});}});});return out;}
+// ---- GIF ----
+function gifEncode(frames,w,h,delay){const bytes=[];const W8=b=>bytes.push(b&255),W16=v=>{W8(v);W8(v>>8);},WS=t=>{for(const c of t)W8(c.charCodeAt(0));};
+  WS('GIF89a');W16(w);W16(h);W8(0xF3);W8(0);W8(0);
+  PALHEX.forEach(hx=>{W8(parseInt(hx.slice(0,2),16));W8(parseInt(hx.slice(2,4),16));W8(parseInt(hx.slice(4),16));});
+  W8(0x21);W8(0xFF);W8(11);WS('NETSCAPE2.0');W8(3);W8(1);W16(0);W8(0);
+  for(const fr of frames){W8(0x21);W8(0xF9);W8(4);W8(0);W16(delay);W8(0);W8(0);
+    W8(0x2C);W16(0);W16(0);W16(w);W16(h);W8(0);
+    const minCode=4;W8(minCode);const clear=1<<minCode,eoi=clear+1;let dict=new Map(),next=eoi+1,size=minCode+1;
+    const out=[];let cur=0,nb=0;const emit=c=>{cur|=c<<nb;nb+=size;while(nb>=8){out.push(cur&255);cur>>>=8;nb-=8;}};
+    emit(clear);let pre=fr[0];
+    for(let i=1;i<fr.length;i++){const k=fr[i];const key=pre*256+k;const e=dict.get(key);if(e!==undefined){pre=e;continue;}
+      emit(pre);if(next<4096){dict.set(key,next++);if(next>(1<<size)&&size<12)size++;}else{emit(clear);dict=new Map();next=eoi+1;size=minCode+1;}pre=k;}
+    emit(pre);emit(eoi);if(nb>0)out.push(cur&255);
+    for(let i=0;i<out.length;i+=255){const ch=out.slice(i,i+255);W8(ch.length);ch.forEach(W8);}W8(0);}
+  W8(0x3B);return new Uint8Array(bytes);}
+function exportGIF(){setStatus('Creando GIF…');setTimeout(()=>{const vm=viewMode,t=tab,sv=sel,y0=cam.yaw,sp=spin;spin=false;tab='mesh';viewMode='3d';sel={mode:sel.mode,mesh:-1,items:new Set()};
+  const N=36,SC=2,W=RES*SC;const idx=new Map(PAL32.map((c,i)=>[c,i]));const frames=[];
+  for(let i=0;i<N;i++){cam.yaw=y0+i*2*Math.PI/N;render();const fr=new Uint8Array(W*W);for(let y=0;y<W;y++)for(let x=0;x<W;x++)fr[y*W+x]=idx.get(fb[(y/SC|0)*RES+(x/SC|0)])||0;frames.push(fr);}
+  cam.yaw=y0;sel=sv;tab=t;viewMode=vm;spin=sp;render();const g=gifEncode(frames,W,W,6);download(fname()+'_giro.gif',new Blob([g],{type:'image/gif'}));req();},30);}
+// ---- .h PS2 ----
+function cid(){let n=(P.name||'modelo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9_]/g,'_');if(/^[0-9]/.test(n))n='m_'+n;return n.toLowerCase();}
+function exportH(){const id=cid(),ID=id.toUpperCase();const tris=triList(false);const N=tris.length*3;const f4=x=>(Math.round(x*10000)/10000).toFixed(4)+'f';
+  let v='',t='',c='',nn='';
+  for(const tr of tris){const rgb=tr.f.t?[255,255,255]:[0,2,4].map(i=>parseInt(PALHEX[tr.f.c].slice(i,i+2),16));
+    for(let k=0;k<3;k++){const p=tr.p[k];v+=`  {${f4(p[0])}, ${f4(p[1])}, ${f4(p[2])}},\n`;const q=tr.uv[k];t+=`  {${f4(q[0]/TW)}, ${f4(q[1]/TH)}},\n`;c+=`  {${rgb.join(', ')}, ${tr.f.t?1:0}},\n`;nn+=`  {${f4(tr.n[0])}, ${f4(tr.n[1])}, ${f4(tr.n[2])}},\n`;}}
+  let tex='';for(let i=0;i<TW*TH;i++)tex+=(i%32===0?'\n  ':'')+P.tex[i]+',';
+  const pal=PALHEX.map((h,i)=>`  {0x${h.slice(0,2)}, 0x${h.slice(2,4)}, 0x${h.slice(4)}, ${i===P.tr?'0x00':'0x80'}}`).join(',\n');
+  const out=`/* ${P.name} - exportado con PixelForja
+ * Lista de triángulos sin índices: cada 3 vértices seguidos forman un triángulo (orden antihorario visto desde afuera).
+ * Coordenadas: X derecha, Y arriba, Z hacia la cámara. Si tu motor usa Y hacia abajo (como la PS2 en pantalla), invierte Y.
+ * UV de 0.0 a 1.0 (multiplica por ${TW} para píxeles). Textura de ${TW}x${TH} con índices 0-15 a la paleta (ideal PSMT4/PSMT8 + CLUT).
+ * Paleta RGBA en formato PS2: alfa 0x80 = opaco, 0x00 = transparente.
+ * Colores por vértice: {R, G, B, usa_textura}. Si usa_textura = 0 dibuja el color sin textura.
+ */
+#ifndef ${ID}_H
+#define ${ID}_H
+
+#define ${ID}_VERT_COUNT ${N}
+#define ${ID}_TRI_COUNT ${tris.length}
+#define ${ID}_TEX_W ${TW}
+#define ${ID}_TEX_H ${TH}
+
+static const float ${id}_verts[${N}][3] = {
+${v}};
+
+static const float ${id}_normals[${N}][3] = {
+${nn}};
+
+static const float ${id}_uvs[${N}][2] = {
+${t}};
+
+static const unsigned char ${id}_colors[${N}][4] = {
+${c}};
+
+static const unsigned char ${id}_palette[16][4] = {
+${pal}
+};
+
+static const unsigned char ${id}_texture[${TW*TH}] = {${tex}
+};
+
+#endif
+`;saveAny(id+'.h',new Blob([out],{type:'text/plain'}));setStatus(`.h creado: ${tris.length} triángulos.`);}
+// ---- GLB ----
+function exportGLB(){const tris=triList(false);const tx=tris.filter(t=>t.f.t),cl=tris.filter(t=>!t.f.t);
+  texBlob(1,async b=>{const png=new Uint8Array(await b.arrayBuffer());const chunks=[];let off=0;const views=[],acc=[];
+    const addView=(arr,target)=>{const u8=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength);const pad=(4-(off%4))%4;if(pad){chunks.push(new Uint8Array(pad));off+=pad;}views.push({buffer:0,byteOffset:off,byteLength:u8.length,...(target?{target}:{})});chunks.push(u8);off+=u8.length;return views.length-1;};
+    const addAcc=(arr,type,cnt,mm)=>{const v=addView(arr,34962);const a={bufferView:v,componentType:5126,count:cnt,type};if(mm){a.min=mm[0];a.max=mm[1];}acc.push(a);return acc.length-1;};
+    const prims=[];const mats=[];
+    const build=(list,textured)=>{if(!list.length)return;const n=list.length*3;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),col=new Float32Array(n*4);
+      const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];let i=0;
+      for(const t of list){const rgb=[0,2,4].map(k=>parseInt(PALHEX[t.f.c].slice(k,k+2),16)/255).map(x=>x<=0.04045?x/12.92:Math.pow((x+0.055)/1.055,2.4));
+        for(let k=0;k<3;k++){const p=t.p[k];for(let d=0;d<3;d++){pos[i*3+d]=p[d];nor[i*3+d]=t.n[d];mn[d]=Math.min(mn[d],p[d]);mx[d]=Math.max(mx[d],p[d]);}
+          uv[i*2]=t.uv[k][0]/TW;uv[i*2+1]=t.uv[k][1]/TH;col.set([...rgb,1],i*4);i++;}}
+      const attr={POSITION:addAcc(pos,'VEC3',n,[mn,mx]),NORMAL:addAcc(nor,'VEC3',n)};
+      if(textured){attr.TEXCOORD_0=addAcc(uv,'VEC2',n);mats.push({name:'textura',pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:1},...(P.tr>=0?{alphaMode:'MASK',alphaCutoff:0.5,doubleSided:true}:{})});}
+      else{attr.COLOR_0=addAcc(col,'VEC4',n);mats.push({name:'colores',pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:1}});}
+      prims.push({attributes:attr,material:mats.length-1,mode:4});};
+    build(tx,true);build(cl,false);
+    if(!prims.length){setStatus('No hay caras para exportar.');return;}
+    const json={asset:{version:'2.0',generator:'PixelForja'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0,name:P.name||'modelo'}],meshes:[{name:P.name||'modelo',primitives:prims}],materials:mats,accessors:acc,bufferViews:views};
+    if(tx.length){const iv=addView(png);json.images=[{bufferView:iv,mimeType:'image/png'}];json.samplers=[{magFilter:9728,minFilter:9728,wrapS:10497,wrapT:10497}];json.textures=[{sampler:0,source:0}];}
+    const binPad=(4-(off%4))%4;if(binPad){chunks.push(new Uint8Array(binPad));off+=binPad;}
+    json.buffers=[{byteLength:off}];let js=JSON.stringify(json);while(js.length%4)js+=' ';const jb=new TextEncoder().encode(js);
+    const head=new DataView(new ArrayBuffer(20));const total=12+8+jb.length+8+off;head.setUint32(0,0x46546C67,true);head.setUint32(4,2,true);head.setUint32(8,total,true);head.setUint32(12,jb.length,true);head.setUint32(16,0x4E4F534A,true);
+    const bh=new DataView(new ArrayBuffer(8));bh.setUint32(0,off,true);bh.setUint32(4,0x004E4942,true);
+    saveAny(fname()+'.glb',new Blob([head.buffer,jb,bh.buffer,...chunks],{type:'model/gltf-binary'}));setStatus(`GLB creado: ${tris.length} triángulos.`);});}
+// ---- importar OBJ ----
+function importOBJ(txt){const V=[],T=[];const objs=[];let cur=null;const start=n=>{cur={name:n,f:[]};objs.push(cur);};
+  for(const raw of txt.split(/\r?\n/)){const l=raw.trim();if(!l||l[0]==='#')continue;const a=l.split(/\s+/);
+    if(a[0]==='v')V.push([+a[1],+a[2],+a[3]]);else if(a[0]==='vt')T.push([+a[1],+(a[2]||0)]);
+    else if(a[0]==='o'||a[0]==='g'){start(a.slice(1).join(' ')||'Importado');}
+    else if(a[0]==='f'){if(!cur)start('Importado');const vs=[],ts=[];for(const t of a.slice(1)){const q=t.split('/');let vi=parseInt(q[0]);if(vi<0)vi=V.length+vi+1;let ti=q[1]?parseInt(q[1]):0;if(ti<0)ti=T.length+ti+1;vs.push(vi-1);ts.push(ti?ti-1:-1);}if(vs.length>=3)cur.f.push({vs,ts});}}
+  const used=objs.filter(o=>o.f.length);if(!used.length){setStatus('El archivo OBJ no tiene caras.');return;}
+  let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];used.forEach(o=>o.f.forEach(f=>f.vs.forEach(i=>{const p=V[i];if(!p)return;for(let d=0;d<3;d++){mn[d]=Math.min(mn[d],p[d]);mx[d]=Math.max(mx[d],p[d]);}})));
+  const size=Math.max(...[0,1,2].map(d=>mx[d]-mn[d]))||1;let k=1;if(size>16||size<0.25)k=4/size;const cx=(mn[0]+mx[0])/2,cz=(mn[2]+mx[2])/2,by=mn[1];
+  const total=used.reduce((a,o)=>a+o.f.length,0);
+  act(()=>{const first=P.meshes.length;
+    used.forEach(o=>{const map=new Map(),m={v:[],f:[],name:o.name};const hasUV=o.f.every(f=>f.ts.every(t=>t>=0&&T[t]));
+      o.f.forEach(f=>{const vi=f.vs.map(i=>{if(!map.has(i)){const p=V[i]||[0,0,0];m.v.push([r3((p[0]-cx)*k),r3((p[1]-by)*k-1),r3((p[2]-cz)*k)]);map.set(i,m.v.length-1);}return map.get(i);});
+        const fc=face(vi);if(hasUV){fc.t=true;fc.uv=f.ts.map(t=>[Math.round(T[t][0]*TW*100)/100,Math.round((1-T[t][1])*TH*100)/100]);}m.f.push(fc);});
+      if(!hasUV)packUV([m]);P.meshes.push(m);});
+    sel={mode:'mesh',mesh:first,items:new Set(used.map((_,i)=>first+i))};});
+  setStatus(`OBJ importado: ${used.length} objeto(s), ${total} caras${k!==1?', tamaño ajustado':''}.${total>3000?' Es pesado: la vista puede ir lenta.':''} La textura de ese modelo impórtala con "Importar imagen como textura".`);}
 function screenshot(){const vm=viewMode,t=tab;tab='mesh';viewMode='3d';const ss=sel.items,sm=sel.mesh;sel={mode:sel.mode,mesh:-1,items:new Set()};render();
   const c=document.createElement('canvas');c.width=c.height=RES*4;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(cv,0,0,c.width,c.height);
   sel.items=ss;sel.mesh=sm;tab=t;viewMode=vm;render();c.toBlob(b=>download(fname()+'_captura.png',b),'image/png');}
 function importTexImage(file){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=TW;c.height=TH;const x=c.getContext('2d');x.drawImage(im,0,0,TW,TH);const d=x.getImageData(0,0,TW,TH).data;
   const rgb=PALHEX.map(h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)));act(()=>{for(let i=0;i<TW*TH;i++){let b=0,bd=1e9;for(let k=0;k<16;k++){const q=rgb[k];const dd=(q[0]-d[i*4])**2+(q[1]-d[i*4+1])**2+(q[2]-d[i*4+2])**2;if(dd<bd){bd=dd;b=k;}}P.tex[i]=b;}texDirty=true;});URL.revokeObjectURL(im.src);};im.src=URL.createObjectURL(file);}
 const fileIn=document.getElementById('fileIn');let fileMode='';
-fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return;if(fileMode==='open'){f.text().then(s=>{try{pushUndo();P=deserialize(s);syncSize();sel={mode:'mesh',mesh:-1,items:new Set()};texDirty=true;document.getElementById('pname').value=P.name;changed();setStatus('Proyecto abierto.');}catch(err){setStatus('No se pudo abrir: '+err.message);}});}
+fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return;if(fileMode==='obj'){f.text().then(importOBJ);fileIn.value='';return;}if(fileMode==='open'){f.text().then(s=>{try{pushUndo();P=deserialize(s);syncSize();sel={mode:'mesh',mesh:-1,items:new Set()};texDirty=true;document.getElementById('pname').value=P.name;changed();setStatus('Proyecto abierto.');}catch(err){setStatus('No se pudo abrir: '+err.message);}});}
   else importTexImage(f);fileIn.value='';};
 document.getElementById('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.id==='menu')e.currentTarget.hidden=true;return;}const f=b.dataset.f;document.getElementById('menu').hidden=true;
   if(f==='new'){{pushUndo();P=newProject();syncSize();P.meshes.push(makePrim('cube'));sel={mode:'mesh',mesh:0,items:new Set([0])};texDirty=true;document.getElementById('pname').value=P.name;changed();}}
@@ -588,6 +702,10 @@ document.getElementById('menu').addEventListener('click',e=>{const b=e.target.cl
   else if(f==='obj')exportOBJ();
   else if(f==='texpng')texBlob(1,b=>download(fname()+'_textura.png',b));
   else if(f==='shot')screenshot();
+  else if(f==='gif')exportGIF();
+  else if(f==='hfile')exportH();
+  else if(f==='glb')exportGLB();
+  else if(f==='objimp'){fileMode='obj';fileIn.accept='.obj,text/plain';fileIn.click();}
   else if(f==='bg'){P.bg=curColor;changed();}
   else if(f==='help')document.getElementById('help').hidden=false;});
 
